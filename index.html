@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Comercial Runrun.it - Precisão Estratégica</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --rr-red: #f05a5b;
+            --rr-blue: #00b5cc;
+            --rr-dark: #102a43;
+        }
+
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #f8fafc; 
+            color: var(--rr-dark);
+            -webkit-font-smoothing: antialiased;
+        }
+
+        h1, h2, h3 { font-weight: 800; letter-spacing: -0.03em; }
+        
+        .text-cyan-brand { color: var(--rr-blue); }
+        .bg-cyan-brand { background-color: var(--rr-blue); }
+        
+        .btn-cyan { 
+            background-color: var(--rr-blue); 
+            color: white; 
+            font-weight: 700; 
+            border-radius: 9999px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        .btn-cyan:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+        .input-field {
+            background-color: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 0.8rem 1rem;
+            width: 100%;
+            font-weight: 500;
+            outline: none;
+            transition: all 0.2s;
+        }
+        .input-field:focus { border-color: var(--rr-blue); box-shadow: 0 0 0 3px rgba(0, 181, 204, 0.1); }
+
+        .plan-card {
+            border: 2px solid #e2e8f0;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: white;
+            padding: 24px;
+        }
+        .plan-card.active {
+            border-color: var(--rr-blue);
+            background-color: #f0fdff;
+            box-shadow: 0 10px 15px -3px rgba(0, 181, 204, 0.1);
+        }
+
+        /* Área de Captura do PDF - Totalmente isolada para estabilidade */
+        #pdf-render-area {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 210mm;
+            z-index: -9999;
+            visibility: hidden;
+            pointer-events: none;
+            background: white;
+        }
+
+        #proposal-pdf-template {
+            width: 210mm;
+            min-height: 297mm;
+            padding: 15mm 20mm;
+            box-sizing: border-box;
+            background: white;
+            color: #102a43;
+            position: relative;
+        }
+
+        .pdf-section-title {
+            font-size: 8pt;
+            font-weight: 900;
+            text-transform: uppercase;
+            color: #94a3b8;
+            letter-spacing: 1px;
+            margin-bottom: 8pt;
+            border-bottom: 1.5px solid #f1f5f9;
+            padding-bottom: 4pt;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navegação -->
+    <nav class="bg-white border-b border-gray-100 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+            <img 
+                src="https://upload.wikimedia.org/wikipedia/commons/a/ae/Runrun.it_%28logo%29.png" 
+                crossorigin="anonymous"
+                alt="Runrun.it" 
+                class="h-8"
+            >
+            <div class="flex gap-4 items-center text-sm font-bold uppercase tracking-widest text-gray-500">
+                <span class="hidden sm:inline text-[10px] bg-slate-50 px-3 py-1 rounded-full border border-slate-100">Base de Dados Verificada</span>
+                <button onclick="generateProposal()" class="btn-cyan px-6 py-2 shadow-lg shadow-cyan-500/20 text-xs">Gerar Proposta PDF</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Header Simulador -->
+    <header class="py-16 px-6 bg-white border-b border-gray-50">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            <div>
+                <h1 class="text-5xl lg:text-6xl mb-6 leading-[1.1]">
+                    Simulador Comercial <br><span class="text-cyan-brand">Estratégico</span>
+                </h1>
+                <p class="text-xl text-gray-500 max-w-lg mb-10 leading-relaxed text-balance">
+                    Ferramenta técnica para cálculo de investimento em licenciamento SAAS. Configure escopo, usuários e vigência com precisão.
+                </p>
+                <button onclick="document.getElementById('simulador-box').scrollIntoView({behavior:'smooth'})" class="btn-cyan px-10 py-4 text-lg">Configurar Investimento</button>
+            </div>
+            <div class="relative hidden lg:block">
+                <div class="bg-slate-50 rounded-[3rem] p-4 shadow-inner">
+                    <img src="https://runrun.it/static/images/home/index/seu_formulario_de_solicitacoes_runrunit.png" alt="Interface" class="rounded-[2.5rem] shadow-2xl border-4 border-white">
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main id="simulador-box" class="max-w-7xl mx-auto px-6 py-16">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
+            
+            <div class="lg:col-span-8 space-y-12">
+                <!-- Seção 1: Cliente -->
+                <section>
+                    <div class="flex items-center gap-3 mb-8">
+                        <span class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold shadow-md">1</span>
+                        <h2 class="text-2xl font-bold text-slate-800">Identificação da Organização</h2>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 p-10 bg-slate-50 rounded-[2.5rem] border border-slate-100">
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase mb-2 px-1">Empresa</label>
+                            <input type="text" id="input-client" oninput="updateAll()" placeholder="Ex: XP Investimentos" class="input-field shadow-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase mb-2 px-1">Stakeholder / A/C</label>
+                            <input type="text" id="input-sponsor" oninput="updateAll()" placeholder="Nome do contato" class="input-field shadow-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase mb-2 px-1">Consultor Runrun.it</label>
+                            <input type="text" id="input-exec" oninput="updateAll()" placeholder="Seu nome completo" class="input-field shadow-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black text-slate-400 uppercase mb-2 px-1">Desconto Aplicado (%)</label>
+                            <input type="number" id="input-discount" value="0" min="0" max="100" oninput="updateAll()" class="input-field font-bold shadow-sm">
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Seção 2: Plano -->
+                <section>
+                    <div class="flex items-center gap-3 mb-8">
+                        <span class="w-10 h-10 rounded-xl bg-cyan-brand text-white flex items-center justify-center font-bold shadow-md">2</span>
+                        <h2 class="text-2xl font-bold text-slate-800">Cálculo de Investimento (Tabela 4)</h2>
+                    </div>
+                    <div class="space-y-10 p-10 border border-slate-100 rounded-[2.5rem] bg-white shadow-sm">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div onclick="setPlanType('Business')" id="card-business" class="plan-card active">
+                                <span class="block text-[10px] font-black text-slate-400 mb-1 uppercase">Business</span>
+                                <span class="text-cyan-brand font-black text-3xl block" id="ui-price-business">R$ 59</span>
+                                <span class="text-xs text-slate-400 font-medium">/ usuário / mês</span>
+                            </div>
+                            <div onclick="setPlanType('Enterprise')" id="card-enterprise" class="plan-card">
+                                <span class="block text-[10px] font-black text-slate-400 mb-1 uppercase">Enterprise</span>
+                                <span class="text-slate-900 font-black text-3xl block" id="ui-price-enterprise">R$ 107</span>
+                                <span class="text-xs text-slate-400 font-medium">/ usuário / mês</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-10 pt-4">
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase mb-4">Número de Licenças (Mín. 5)</label>
+                                <input type="number" id="input-users" value="10" min="5" oninput="updateAll()" class="input-field text-2xl font-black">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-black text-slate-400 uppercase mb-4">Ciclo de Pagamento</label>
+                                <select id="select-months" onchange="updateAll()" class="input-field text-xl font-bold">
+                                    <option value="12">Anual (Melhor Custo)</option>
+                                    <option value="6">Semestral</option>
+                                    <option value="1">Mensal</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Seção 3: Recursos -->
+                <section class="bg-white p-10 rounded-[2.5rem] border border-slate-200 shadow-sm">
+                    <h2 class="text-xl font-bold mb-8 uppercase tracking-tighter">Recursos Inclusos: <span id="plan-name-label" class="text-cyan-brand font-black">Business Anual</span></h2>
+                    <div id="features-grid-ui" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-slate-600"></div>
+                </section>
+            </div>
+
+            <!-- Sidebar Lateral -->
+            <div class="lg:col-span-4">
+                <div class="sticky top-28 bg-slate-900 rounded-[2.5rem] p-10 text-white shadow-2xl relative overflow-hidden">
+                    <div class="absolute top-0 right-0 p-4 opacity-5">
+                        <i class="fa-solid fa-file-invoice-dollar text-9xl"></i>
+                    </div>
+                    <span class="text-[10px] font-black text-cyan-400 uppercase tracking-widest block mb-2">INVESTIMENTO TOTAL</span>
+                    <div class="text-4xl font-black mb-10" id="display-total">R$ 0,00</div>
+                    
+                    <div class="space-y-5 text-sm border-t border-white/10 pt-8">
+                        <div class="flex justify-between">
+                            <span class="text-white/40 uppercase font-bold text-[10px]">Bruto</span>
+                            <span id="display-bruto">R$ 0,00</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-white/40 uppercase font-bold text-[10px]">Unitário</span>
+                            <span id="display-unit-price">R$ 0,00</span>
+                        </div>
+                        <div class="flex justify-between text-cyan-400 font-bold">
+                            <span class="uppercase text-[10px]">Economia Aplicada</span>
+                            <span id="display-discount-cash">- R$ 0,00</span>
+                        </div>
+                    </div>
+
+                    <button onclick="generateProposal()" class="w-full mt-10 bg-cyan-brand py-4 rounded-2xl font-bold hover:bg-cyan-400 transition-all shadow-lg shadow-cyan-500/20">
+                        Gerar Proposta PDF
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- ÁREA DO PDF (210mm x 297mm) -->
+    <div id="pdf-render-area">
+        <div id="proposal-pdf-template">
+            <!-- Header PDF -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 25pt; border-bottom: 4px solid #f05a5b; padding-bottom: 15pt;">
+                <img 
+                    src="https://upload.wikimedia.org/wikipedia/commons/a/ae/Runrun.it_%28logo%29.png" 
+                    crossorigin="anonymous"
+                    style="height: 40pt; display: block;"
+                >
+                <div style="text-align: right;">
+                    <h1 style="font-size: 18pt; font-weight: 900; color: #102a43; margin: 0; text-transform: uppercase;">Proposta Comercial</h1>
+                    <p style="font-size: 8.5pt; color: #64748b; margin-top: 4pt; font-weight: 600;">Emitida em: <span id="pdf-date"></span></p>
+                </div>
+            </div>
+
+            <!-- Dados Identificação PDF -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30pt; margin-bottom: 25pt;">
+                <div>
+                    <span class="pdf-section-title">Cliente Final</span>
+                    <h2 style="font-size: 15pt; font-weight: 900; margin: 0; color: #102a43;" id="pdf-client">Empresa Cliente</h2>
+                    <p style="font-size: 10pt; color: #475569; margin-top: 4pt;" id="pdf-sponsor">A/C: Responsável</p>
+                </div>
+                <div style="text-align: right;">
+                    <span class="pdf-section-title">Consultor Estratégico</span>
+                    <h2 style="font-size: 15pt; font-weight: 900; margin: 0; color: #102a43;" id="pdf-exec">Nome</h2>
+                    <p style="font-size: 10pt; color: #475569; margin-top: 4pt;">Runrun.it Comercial</p>
+                </div>
+            </div>
+
+            <!-- Bloco de Investimento PDF -->
+            <div style="background: #f8fafc; padding: 25pt; border-radius: 16pt; border: 1.5px solid #e2e8f0; margin-bottom: 25pt;">
+                <span class="pdf-section-title" style="border-color: #cbd5e1; margin-bottom: 12pt;">Configuração do Investimento</span>
+                <table style="width: 100%; font-size: 11pt; border-collapse: collapse; color: #102a43;">
+                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                        <td style="padding: 10pt 0; color: #64748b;">Nível de Serviço (SAAS)</td>
+                        <td style="text-align: right; font-weight: 800;" id="pdf-plan-name">Business Anual</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                        <td style="padding: 10pt 0; color: #64748b;">Número de Licenças Contratadas</td>
+                        <td style="text-align: right; font-weight: 800;" id="pdf-users-count">10 Licenças</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #e2e8f0;">
+                        <td style="padding: 10pt 0; color: #64748b;">Vigência do Contrato</td>
+                        <td style="text-align: right; font-weight: 800;" id="pdf-period">12 Meses</td>
+                    </tr>
+                    <tr id="pdf-discount-row">
+                        <td style="padding: 10pt 0; color: #f05a5b; font-weight: 800;">Desconto Comercial Especial (<span id="pdf-discount-pct">0</span>%)</td>
+                        <td style="text-align: right; font-weight: 800; color: #f05a5b;" id="pdf-discount-cash">- R$ 0,00</td>
+                    </tr>
+                    <tr style="border-top: 3px solid #102a43;">
+                        <td style="padding: 18pt 0 0 0; font-size: 16pt; font-weight: 900; color: #102a43;">VALOR TOTAL DO CONTRATO</td>
+                        <td style="padding: 18pt 0 0 0; text-align: right; font-size: 22pt; font-weight: 900; color: #00b5cc;" id="pdf-total">R$ 0,00</td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- Diferenciais Técnicos PDF -->
+            <div style="display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 30pt;">
+                <div>
+                    <p class="pdf-section-title">Funcionalidades do Plano</p>
+                    <div id="pdf-features" style="font-size: 9pt; line-height: 1.6; color: #475569;"></div>
+                </div>
+                <div>
+                    <p class="pdf-section-title">Segurança e Governança</p>
+                    <div style="font-size: 9pt; line-height: 1.6; color: #475569;">
+                        <p style="margin: 0 0 7pt 0;">✔ Hospedagem AWS (Cloud Segura)</p>
+                        <p style="margin: 0 0 7pt 0;">✔ Conformidade Integral com LGPD</p>
+                        <p style="margin: 0 0 7pt 0;">✔ SLA de Disponibilidade de 99,9%</p>
+                        <p style="margin: 0 0 7pt 0;">✔ Criptografia SSL/TLS de Ponta</p>
+                        <p style="margin: 0 0 7pt 0;">✔ Backup Diário Automatizado</p>
+                        <p style="margin: 0 0 7pt 0;">✔ Suporte Técnico Estratégico</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rodapé Fixo -->
+            <div style="position: absolute; bottom: 15mm; left: 20mm; right: 20mm; text-align: center; border-top: 1px solid #f1f5f9; padding-top: 20px;">
+                <p style="font-size: 8.5pt; color: #94a3b8; line-height: 1.5; margin: 0;">
+                    Validade da proposta: 7 dias úteis. A contratação implica na concordância com o MSA da Runrun.it.<br>
+                    <strong style="color: #102a43;">Runrun.it — Software de Gestão de Tempo, Talento e Resultados.</strong>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPlanType = 'Business';
+
+        // Base de Dados Verificada (Cruzada com Tabelas Oficiais fornecidas)
+        const featuresData = {
+            Business: [
+                "Utilizadores externos ilimitados para colaboração",
+                "Quadros, tarefas e fluxos ilimitados",
+                "Dashboard Geral (36 métricas / Histórico Ilimitado)",
+                "Dashboard do Quadro (20 métricas / 90 dias)",
+                "Armazenamento de 20 GB por usuário pagante",
+                "Time Tracking automático com IA preditiva",
+                "Acesso total à API pública e Webhooks"
+            ],
+            Enterprise: [
+                "Tudo do plano Business e funcionalidades avançadas",
+                "Log de atividades completo (Audit Log) para governança",
+                "Single Sign-On (SAML 2.0 / Azure AD / Google)",
+                "Dashboard do Quadro (40 métricas / Histórico Ilimitado)",
+                "Armazenamento de 50 GB por usuário pagante",
+                "Políticas de senha avançadas e autenticação 2FA",
+                "Gerente de conta dedicado (CSM) para sucesso"
+            ]
+        };
+
+        const safeSetText = (id, text) => {
+            const el = document.getElementById(id);
+            if (el) el.innerText = text;
+        };
+
+        const safeSetHTML = (id, html) => {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = html;
+        };
+
+        function setPlanType(type) {
+            currentPlanType = type;
+            document.querySelectorAll('.plan-card').forEach(c => c.classList.remove('active'));
+            const selectedCard = document.getElementById('card-' + type.toLowerCase());
+            if (selectedCard) selectedCard.classList.add('active');
+            updateAll();
+        }
+
+        function updateAll() {
+            try {
+                const elUsers = document.getElementById('input-users');
+                const elMonths = document.getElementById('select-months');
+                const elDiscount = document.getElementById('input-discount');
+                const elClientInput = document.getElementById('input-client');
+                const elSponsorInput = document.getElementById('input-sponsor');
+                const elExecInput = document.getElementById('input-exec');
+
+                const users = Math.max(5, parseInt(elUsers?.value) || 5);
+                const months = parseInt(elMonths?.value) || 12;
+                const discountPct = parseFloat(elDiscount?.value) || 0;
+                
+                // Lógica Dinâmica da Tabela 4
+                let unitPrice = 0;
+                if (currentPlanType === 'Business') {
+                    if (months === 1) unitPrice = 65;
+                    else if (months === 6) unitPrice = 61;
+                    else unitPrice = 59; 
+                } else {
+                    unitPrice = 107; // Enterprise fixo em R$ 107 na Tabela 4
+                }
+                
+                safeSetText('ui-price-business', 'R$ ' + (months === 1 ? 65 : (months === 6 ? 61 : 59)));
+
+                const bruto = unitPrice * users * months;
+                const discountCash = bruto * (discountPct / 100);
+                const total = bruto - discountCash;
+                const fmt = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+                // Sincronização UI Principal
+                safeSetText('display-total', fmt(total));
+                safeSetText('display-bruto', fmt(bruto));
+                safeSetText('display-unit-price', fmt(unitPrice));
+                safeSetText('display-discount-cash', '- ' + fmt(discountCash));
+                
+                const freqText = months === 1 ? 'Mensal' : (months === 6 ? 'Semestral' : 'Anual');
+                safeSetText('plan-name-label', `${currentPlanType} ${freqText}`);
+
+                // Grid de Recursos UI
+                safeSetHTML('features-grid-ui', featuresData[currentPlanType].map(f => `
+                    <div class="flex items-center gap-3 p-4 bg-white border border-slate-200 rounded-2xl shadow-sm text-[#102a43]">
+                        <i class="fa-solid fa-circle-check text-cyan-brand text-sm"></i>
+                        <span class="text-[11px] font-bold">${f}</span>
+                    </div>`).join(''));
+
+                // Sincronização PDF
+                safeSetText('pdf-date', new Date().toLocaleDateString('pt-BR'));
+                safeSetText('pdf-client', elClientInput?.value || 'Empresa Cliente');
+                safeSetText('pdf-sponsor', 'A/C: ' + (elSponsorInput?.value || 'Responsável'));
+                safeSetText('pdf-exec', elExecInput?.value || 'Consultor Comercial');
+                safeSetText('pdf-plan-name', `${currentPlanType} ${freqText}`);
+                safeSetText('pdf-users-count', `${users} Licenças Ativas`);
+                safeSetText('pdf-period', `${months} Meses`);
+                safeSetText('pdf-discount-pct', discountPct);
+                safeSetText('pdf-discount-cash', '- ' + fmt(discountCash));
+                safeSetText('pdf-total', fmt(total));
+                
+                const discRow = document.getElementById('pdf-discount-row');
+                if (discRow) discRow.style.display = discountPct > 0 ? 'table-row' : 'none';
+
+                safeSetHTML('pdf-features', featuresData[currentPlanType].map(f => `
+                    <p style="margin: 0 0 6pt 0; display: flex; gap: 8px;">
+                        <span style="color: #00b5cc; font-weight: 900;">✔</span> <span>${f}</span>
+                    </p>`).join(''));
+
+            } catch (e) { console.error("Erro na atualização de dados:", e); }
+        }
+
+        async function generateProposal() {
+            updateAll();
+            const element = document.getElementById('proposal-pdf-template');
+            
+            const opt = {
+                margin: 0,
+                filename: `Proposta_Runrunit_${document.getElementById('input-client')?.value || 'Cliente'}.pdf`,
+                image: { type: 'jpeg', quality: 1 },
+                html2canvas: { 
+                    scale: 2.5, 
+                    useCORS: true, 
+                    letterRendering: true,
+                    scrollX: 0,
+                    scrollY: 0
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            try {
+                // Pequena pausa para garantir renderização de fontes externas e imagens
+                await new Promise(r => setTimeout(r, 600));
+                await html2pdf().set(opt).from(element).save();
+            } catch (err) {
+                console.error("Falha na geração do PDF:", err);
+            }
+        }
+
+        window.onload = updateAll;
+    </script>
+</body>
+</html>
